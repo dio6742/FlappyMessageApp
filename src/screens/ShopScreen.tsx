@@ -1,14 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Button, Alert, FlatList } from 'react-native';
 import { buy, fetchProducts, initIap, restore } from '../services/iap';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import type { RootStackParamList } from '../navigation/types';
+import { useEntitlements } from '../context/EntitlementsContext';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
-
-const ShopScreen: React.FC<Props> = () => {
+const ShopScreen: React.FC = () => {
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const { entitlements, markOwned } = useEntitlements();
 
   useEffect(() => {
     (async () => {
@@ -27,7 +25,8 @@ const ShopScreen: React.FC<Props> = () => {
   const onBuy = async (productId: string) => {
     try {
       await buy(productId);
-      Alert.alert('Success', 'Purchase completed (mocked in tests)');
+      await markOwned(productId);
+      Alert.alert('Success', 'Purchase completed');
     } catch (e) {
       Alert.alert('Purchase Failed', 'Please try again later');
     }
@@ -36,10 +35,17 @@ const ShopScreen: React.FC<Props> = () => {
   const onRestore = async () => {
     try {
       const restored = await restore();
+      for (const pid of restored) await markOwned(pid);
       Alert.alert('Restored', restored.join(', ') || 'Nothing restored');
     } catch (e) {
       Alert.alert('Restore Failed', 'Please try again later');
     }
+  };
+
+  const isOwned = (productId: string) => {
+    if (productId.endsWith('.remove_ads')) return entitlements.removeAds;
+    if (productId.endsWith('.theme_pack1')) return entitlements.themePack1;
+    return false;
   };
 
   return (
@@ -56,7 +62,7 @@ const ShopScreen: React.FC<Props> = () => {
             <View style={styles.item}>
               <Text style={styles.itemTitle}>{item.title}</Text>
               <Text style={styles.itemPrice}>{item.localizedPrice}</Text>
-              <Button title="Buy" onPress={() => onBuy(item.productId)} />
+              <Button title={isOwned(item.productId) ? 'Owned' : 'Buy'} onPress={() => onBuy(item.productId)} disabled={isOwned(item.productId)} />
             </View>
           )}
         />

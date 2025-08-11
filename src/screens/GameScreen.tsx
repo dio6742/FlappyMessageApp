@@ -5,9 +5,12 @@ import {
   Text,
   TouchableWithoutFeedback,
   View,
+  Platform,
+  Vibration,
 } from 'react-native';
 import { updateRunAfterGame } from '../services/storage';
 import { Analytics } from '../services/analytics';
+import { useSettings } from '../context/SettingsContext';
 
 // Basic Flappy-style prototype without external deps
 // Constants
@@ -64,6 +67,17 @@ const GameScreen: React.FC = () => {
   const [isRunning, setIsRunning] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
   const [score, setScore] = useState(0);
+  const { settings } = useSettings();
+
+  const haptic = (pattern: 'score' | 'gameover') => {
+    if (!settings.hapticsEnabled) return;
+    if (Platform.OS === 'ios') {
+      // simple vibration substitute; can integrate Haptics API later
+      Vibration.vibrate(pattern === 'score' ? 10 : 30);
+    } else {
+      Vibration.vibrate(pattern === 'score' ? 10 : 30);
+    }
+  };
 
   const birdYRef = useRef(WORLD_HEIGHT / 2);
   const birdVYRef = useRef(0);
@@ -120,6 +134,7 @@ const GameScreen: React.FC = () => {
     // Persist last/best score
     updateRunAfterGame(score).catch(() => {});
     Analytics.endGame(score);
+    haptic('gameover');
   }, [score, stopLoop]);
 
   // Main loop
@@ -202,6 +217,7 @@ const GameScreen: React.FC = () => {
               setScore(s => {
                 const next = s + 1;
                 Analytics.scorePoint(next);
+                haptic('score');
                 return next;
               });
               return { ...p, hasScored: true };
@@ -273,6 +289,8 @@ const GameScreen: React.FC = () => {
               width: BIRD_RADIUS * 2,
               height: BIRD_RADIUS * 2,
               borderRadius: BIRD_RADIUS,
+              backgroundColor: settings.theme === 'theme_pack1' ? '#ff69b4' : '#ffce00',
+              borderColor: settings.theme === 'theme_pack1' ? '#ff2d83' : '#e2a000',
             },
           ]}
         />
